@@ -1,6 +1,7 @@
 /** Server settings, read from environment variables with prototype-friendly defaults. */
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { DEFAULT_EXTRACTION_MODEL } from './services/fabricExtraction.js';
 
 const SERVER_DIR = path.dirname(fileURLToPath(import.meta.url));
 const PROJECT_DIR = path.resolve(SERVER_DIR, '..');
@@ -17,6 +18,18 @@ function positiveNumber(value, fallback, name) {
 
 export function loadConfig(env = process.env) {
   const isProduction = env.NODE_ENV === 'production';
+  const provider = (env.FABRIC_AI_PROVIDER || (env.GEMINI_API_KEY?.trim() ? 'gemini' : 'codex')).trim().toLowerCase();
+  if (provider !== 'gemini' && provider !== 'codex') {
+    throw new Error('FABRIC_AI_PROVIDER must be gemini or codex.');
+  }
+  const codexScanMode = env.FABRIC_CODEX_SCAN_MODE || 'structured';
+  if (!['structured', 'json-text', 'isolated-probe', 'standalone-probe'].includes(codexScanMode)) {
+    throw new Error('FABRIC_CODEX_SCAN_MODE must be structured, json-text, isolated-probe, or standalone-probe.');
+  }
+  const codexCatalogSearch = env.FABRIC_CODEX_CATALOG_SEARCH || 'live';
+  if (!['live', 'cached', 'disabled'].includes(codexCatalogSearch)) {
+    throw new Error('FABRIC_CODEX_CATALOG_SEARCH must be live, cached, or disabled.');
+  }
   return Object.freeze({
     isProduction,
     port: positiveNumber(env.PORT, 3001, 'PORT'),
@@ -28,6 +41,15 @@ export function loadConfig(env = process.env) {
     cookieName: isProduction ? '__Host-fm_session' : 'fm_session',
     allowedOrigins: Object.freeze((env.ALLOWED_ORIGINS || DEFAULT_ORIGINS).split(',').map((o) => o.trim()).filter(Boolean)),
     trustProxy: env.TRUST_PROXY === '1',
+    codexScanMode,
+    codexCatalogSearch,
+    ai: Object.freeze({
+      provider,
+      ...(provider === 'gemini' ? {
+        apiKey: (env.GEMINI_API_KEY || '').trim(),
+        model: env.GEMINI_MODEL?.trim() || DEFAULT_EXTRACTION_MODEL,
+      } : { model: null }),
+    }),
     rateLimits: Object.freeze({
       windowMs: 15 * 60 * 1000,
       auth: positiveNumber(env.AUTH_RATE_LIMIT, 20, 'AUTH_RATE_LIMIT'),

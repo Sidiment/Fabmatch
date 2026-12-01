@@ -1,14 +1,14 @@
 /**
  * A collection of records kept in one JSON file. Prototype storage in place of a database.
  *
- * - Records live in memory and every change is written to disk before the call resolves.
+ * - Reads expose only committed records: every change reaches disk before becoming visible.
  * - Writes go to a temporary file and are renamed into place, so a crash never leaves half a file.
  * - Writes run one at a time in call order.
  * - Records are frozen; changes replace them with new objects.
  *
  * It assumes a single server process owns the data directory.
  */
-import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { randomBytes } from 'node:crypto';
 
@@ -34,8 +34,13 @@ async function readRecords(file) {
 
 async function writeAtomic(file, text) {
   const temp = `${file}.${process.pid}.${randomBytes(4).toString('hex')}.tmp`;
-  await writeFile(temp, text, 'utf8');
-  await rename(temp, file);
+  try {
+    await writeFile(temp, text, 'utf8');
+    await rename(temp, file);
+  } catch (error) {
+    await rm(temp, { force: true }).catch(() => {});
+    throw error;
+  }
 }
 
 export async function openCollection(dataDir, name, { seed = () => [] } = {}) {
@@ -45,14 +50,23 @@ export async function openCollection(dataDir, name, { seed = () => [] } = {}) {
   let records = Object.freeze((existing ?? seed()).map(freeze));
   let queue = Promise.resolve();
 
-  const persist = () => {
-    const snapshot = JSON.stringify(records, null, 2);
-    const write = queue.catch(() => {}).then(() => writeAtomic(file, snapshot));
-    queue = write;
-    return write;
+  // Compute each change inside the queue, against the latest successful commit.
+  // Publishing only after rename prevents failed writes from appearing in reads
+  // or satisfying an idempotency check on a later retry.
+  const commit = (change) => {
+    const operation = queue.then(async () => {
+      const { next, value } = change(records);
+      if (next !== records) {
+        await writeAtomic(file, JSON.stringify(next, null, 2));
+        records = next;
+      }
+      return value;
+    });
+    queue = operation.catch(() => {});
+    return operation;
   };
 
-  if (existing === null) await persist();
+  if (existing === null) await writeAtomic(file, JSON.stringify(records, null, 2));
 
   return Object.freeze({
     name,
@@ -62,38 +76,32 @@ export async function openCollection(dataDir, name, { seed = () => [] } = {}) {
 
     async insert(record) {
       const stored = freeze(record);
-      records = Object.freeze([...records, stored]);
-      await persist();
-      return stored;
+      return commit((current) => ({ next: Object.freeze([...current, stored]), value: stored }));
     },
 
     /** Adds several records with one write. */
     async insertMany(list) {
       const stored = list.map(freeze);
-      records = Object.freeze([...records, ...stored]);
-      await persist();
-      return stored;
+      return commit((current) => ({ next: Object.freeze([...current, ...stored]), value: stored }));
     },
 
     /** Replaces the first matching record with change(record). Returns the new record or null. */
     async update(predicate, change) {
-      const index = records.findIndex(predicate);
-      if (index === -1) return null;
-      const updated = freeze(change(records[index]));
-      records = Object.freeze(records.map((r, i) => (i === index ? updated : r)));
-      await persist();
-      return updated;
+      return commit((current) => {
+        const index = current.findIndex(predicate);
+        if (index === -1) return { next: current, value: null };
+        const updated = freeze(change(current[index]));
+        return { next: Object.freeze(current.map((r, i) => (i === index ? updated : r))), value: updated };
+      });
     },
 
     /** Removes every matching record. Returns how many were removed. */
     async remove(predicate) {
-      const kept = records.filter((r) => !predicate(r));
-      const removed = records.length - kept.length;
-      if (removed > 0) {
-        records = Object.freeze(kept);
-        await persist();
-      }
-      return removed;
+      return commit((current) => {
+        const kept = current.filter((r) => !predicate(r));
+        const removed = current.length - kept.length;
+        return { next: removed ? Object.freeze(kept) : current, value: removed };
+      });
     },
 
     /** Resolves once every queued write has reached disk. */

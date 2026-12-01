@@ -1,0 +1,93 @@
+/* Workroom discovery and inventory stay within Fabmatch's existing brand system. */
+.site-nav { flex-wrap: wrap; justify-content: flex-end; max-width: 100%; }
+.workrooms-intro { padding-block: var(--fm-space-4) var(--fm-space-2); }
+.workrooms-intro h1 { font: var(--fm-text-display); font-size: clamp(30px, 4vw, 44px); line-height: 1.12; }
+.workroom-discovery { display: grid; gap: var(--fm-space-5); align-items: start; }
+.workroom-directory { display: grid; gap: var(--fm-space-4); min-width: 0; }
+.workroom-directory__label { padding-left: 4px; }
+.workroom-card { padding: var(--fm-space-5); display: grid; gap: var(--fm-space-3); }
+.workroom-card h2 { font-size: 26px; line-height: 1.2; }
+.workroom-card h2 a { color: var(--fm-ink); text-decoration: none; }
+.workroom-card h2 a:hover { text-decoration: underline; }
+.workroom-eyebrow { color: var(--fm-clay-deep); font: var(--fm-text-label); }
+.workroom-description { color: var(--fm-muted); font-size: 15px; }
+.workroom-address { font-style: normal; font-size: 14px; color: var(--fm-muted); }
+.workroom-links { display: flex; gap: 0 var(--fm-space-4); flex-wrap: wrap; font: var(--fm-text-label); }
+.workroom-links a { display: inline-flex; min-height: var(--fm-touch-min); align-items: center; }
+.workroom-stock { font: var(--fm-text-caption); color: var(--fm-muted); padding-top: var(--fm-space-3); border-top: var(--fm-border); }
+.workroom-map { min-width: 0; }
+.workroom-map iframe { width: 100%; height: 380px; display: block; border: var(--fm-border); border-radius: var(--fm-radius-card); background: var(--fm-white); }
+.workroom-map > p { padding: var(--fm-space-3) 4px; }
+.workroom-discovery-note { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--fm-space-3) var(--fm-space-6); border-top: var(--fm-border); padding-top: var(--fm-space-5); margin-top: var(--fm-space-7); }
+.workroom-discovery-note h2 { font-size: 21px; }
+.workroom-discovery-note p { color: var(--fm-muted); max-width: 58ch; }
+.workroom-profile { display: grid; gap: var(--fm-space-5); margin-top: var(--fm-space-3); align-items: start; }
+.workroom-profile h1 { font-size: clamp(30px, 4vw, 42px); line-height: 1.12; }
+.workroom-contact { padding: var(--fm-space-5); display: grid; gap: var(--fm-space-3); }
+.workroom-contact h2 { font-size: 18px; }
+.workroom-empty { margin-top: var(--fm-space-4); display: grid; gap: var(--fm-space-4); justify-items: center; padding-block: var(--fm-space-7); }
+.workroom-empty p { max-width: 60ch; }
+.workroom-services ul { display: flex; flex-wrap: wrap; gap: var(--fm-space-2); list-style: none; margin-top: var(--fm-space-3); }
+.lot__owner { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 8px; font: var(--fm-text-label); }
+.lot__owner span { color: var(--fm-muted); font: var(--fm-text-caption); }
+
+/* Inventory intake: each required operation remains visible on phones and larger screens. */
+.admin-page { max-width: 1080px; }
+.intake-workroom { padding: var(--fm-space-4) var(--fm-space-5); border: var(--fm-border); border-radius: var(--fm-radius-card); background: var(--fm-white); display: flex; align-items: center; justify-content: space-between; gap: var(--fm-space-4); flex-wrap: wrap; }
+.intake-workroom p { font: var(--fm-text-h3); }
+.intake-workroom a { font: var(--fm-text-label); min-height: var(--fm-touch-min); display: inline-flex; align-items: center; }
+.intake-section { margin-top: var(--fm-space-6); }
+.intake-section + .intake-section { padding-top: var(--fm-space-6); border-top: var(--fm-border); }
+.intake-photos { display: grid; gap: var(--fm-space-4); margin-top: var(--fm-space-4); }
+.intake-upload { padding: var(--fm-space-5); display: grid; gap: var(--fm-space-3); min-width: 0; align-content: start; }
+.intake-upload > label { font: var(--fm-text-label); }
+.intake-upload input[type="file"] { width: 100%; max-width: 100%; font-size: 14px; min-height: var(--fm-touch-min); }
+.intake-upload input[type="file"]::file-selector-button { font: var(--fm-text-label); padding: 10px 14px; margin-right: 8px; border: var(--fm-border); border-radius: var(--fm-radius-pill); background: var(--fm-taupe); color: var(--fm-ink); cursor: pointer; }
+.intake-upload .field__help { overflow-wrap: anywhere; }
+.intake-preview { width: 100%; max-height: 260px; object-fit: contain; border: var(--fm-border); border-radius: var(--fm-radius-field); background: var(--fm-taupe); }
+.intake-preview[hidden] { display: none; }
+.intake-extract { display: flex; gap: var(--fm-space-4); align-items: center; flex-wrap: wrap; margin-top: var(--fm-space-4); }
+.intake-extract > p { flex: 1 1 280px; }
+.intake-extraction { padding: var(--fm-space-4) var(--fm-space-5); margin-top: var(--fm-space-4); }
+.intake-import { margin-top: var(--fm-space-4); max-width: 680px; }
+.intake-import > summary { min-height: var(--fm-touch-min); cursor: pointer; font: var(--fm-text-label); }
+.intake-import[open] { display: grid; gap: var(--fm-space-3); }
+.intake-import textarea { font-family: ui-monospace, monospace; font-size: 14px; }
+.intake-extraction > summary { font: var(--fm-text-label); cursor: pointer; min-height: var(--fm-touch-min); }
+.intake-extraction pre { font: var(--fm-text-caption); white-space: pre-wrap; overflow-wrap: anywhere; padding: var(--fm-space-3); border-radius: var(--fm-radius-field); background: var(--fm-taupe); }
+.intake-extraction ul { padding-left: 20px; font: var(--fm-text-caption); color: var(--fm-muted); }
+.intake-quantity-note { font: var(--fm-text-caption); color: var(--fm-clay-deep); margin-block: var(--fm-space-3); }
+.intake-review { border: 0; margin: 0; padding: 0; min-width: 0; }
+.intake-fields { display: grid; gap: var(--fm-space-4); }
+.intake-catalog { margin-top: var(--fm-space-5); }
+.intake-catalog [role="status"] { margin-top: var(--fm-space-2); }
+.intake-candidates { display: grid; gap: var(--fm-space-3); }
+.intake-candidate { padding: var(--fm-space-4); overflow-wrap: anywhere; }
+.intake-candidate :is(dl, ul, p) { margin-block: var(--fm-space-2); }
+.intake-candidate dd { margin: 0; }
+.intake-candidate dt { font: var(--fm-text-label); }
+.intake-candidate ul:empty { display: none; }
+.intake-candidate ul { padding-inline-start: var(--fm-space-5); }
+.intake-candidate button { margin: var(--fm-space-1); }
+.intake-candidate button[aria-pressed="true"] { font-weight: 700; }
+.intake-confirm { margin-top: var(--fm-space-5); max-width: 72ch; }
+.intake-actions { display: flex; gap: var(--fm-space-4); flex-wrap: wrap; align-items: center; margin-top: var(--fm-space-5); }
+.intake-actions .form__status { max-width: 58ch; }
+.intake-error { margin-top: var(--fm-space-4); }
+.intake-form input[aria-invalid="true"], .intake-form select[aria-invalid="true"] { border: 2px solid var(--fm-clay-deep); }
+
+@media (min-width: 700px) {
+  .intake-photos, .intake-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .workroom-profile { grid-template-columns: minmax(0, 1.4fr) minmax(280px, 1fr); }
+}
+@media (min-width: 1024px) {
+  .workroom-discovery { grid-template-columns: 360px minmax(0, 1fr); gap: var(--fm-space-6); }
+  .workroom-map iframe { height: 520px; }
+}
+@media (max-width: 1023px) { .workroom-map { order: -1; } }
+@media (max-width: 600px) {
+  .workroom-map iframe { height: 300px; }
+  .intake-upload, .workroom-card, .workroom-contact { padding: var(--fm-space-4); }
+  .intake-actions .btn { width: 100%; }
+  .intake-extract .btn { width: 100%; }
+}

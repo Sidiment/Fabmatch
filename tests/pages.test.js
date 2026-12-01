@@ -163,12 +163,12 @@ describe('app shell', () => {
     const root = document.createElement('div');
     document.body.append(root);
     const app = createApp(root, { store: makeStore() });
-    expect(root.querySelector('main h1').textContent).toBe('Reclaimed textiles, ready to specify');
+    expect(root.querySelector('main h1').textContent).toBe('Find a workroom nearby');
     expect(root.querySelector('[data-announcement]')).toBeNull();
     window.location.hash = '#/lots/%E0%A4%A';
     expect(() => app.render()).not.toThrow();
     expect(document.title).toBe('Page not found | Fabmatch');
-    window.location.hash = '#/';
+    window.location.hash = '#/textiles';
     app.render();
 
     root.querySelector('[data-lot-add]').click();

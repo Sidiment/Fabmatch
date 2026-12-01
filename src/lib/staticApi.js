@@ -8,6 +8,7 @@
 export const DEMO_SIGN_IN_OFF = 'Sign-in is off in this demo. Saved lots are kept in this browser.';
 export const DEMO_CONTACT_OFF = 'The contact form is off in this demo.';
 export const DEMO_ACTION_OFF = 'This action is off in this demo.';
+export const DEMO_INVENTORY_OFF = 'This preview is read-only. Uploads, label extraction, and inventory changes require the connected site.';
 
 const reply = (success, data, message, status) => new Response(
   JSON.stringify({ success, data: success ? data : null, error: success ? null : { message } }),
@@ -46,6 +47,13 @@ export function createStaticFetch({ realFetch = (...args) => globalThis.fetch(..
       if (path === '/health') return ok({ ok: true });
       if (path === '/auth/me') return ok({ user: null });
       if (path === '/catalog') return ok(await loadCatalog());
+      if (path === '/workrooms') return ok({ workrooms: (await loadCatalog()).workrooms || [] });
+      if (path.startsWith('/workrooms/')) {
+        const id = decodeURIComponent(path.slice('/workrooms/'.length));
+        const catalog = await loadCatalog();
+        const workroom = (catalog.workrooms || []).find((item) => item.id === id);
+        return workroom ? ok({ workroom, lots: catalog.lots.filter((lot) => lot.workroomId === id) }) : reply(false, null, 'Workroom not found.', 404);
+      }
       if (path === '/families') return ok({ families: (await loadCatalog()).families });
       if (path === '/lots') {
         const { lots } = await loadCatalog();
@@ -58,6 +66,7 @@ export function createStaticFetch({ realFetch = (...args) => globalThis.fetch(..
       }
     }
     if (path.startsWith('/auth') || path.startsWith('/project')) return off(DEMO_SIGN_IN_OFF);
+    if (path.startsWith('/admin')) return off(DEMO_INVENTORY_OFF);
     if (path === '/contact') return off(DEMO_CONTACT_OFF);
     return off(DEMO_ACTION_OFF);
   };

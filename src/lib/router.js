@@ -8,6 +8,12 @@ export function parseHash(hash) {
   const [root = 'home', param = ''] = segments;
   if (root === 'home' || root === '') return { name: 'home', param: '', query, anchor };
   if (root === 'textiles') return { name: 'textiles', param: '', query, anchor };
+  if (root === 'workrooms') {
+    if (!param) return { name: 'workrooms', param: '', query, anchor };
+    const id = safeDecode(param);
+    return id === null ? { name: 'notFound', param: pathPart, query, anchor } : { name: 'workroom', param: id, query, anchor };
+  }
+  if (root === 'admin' && !param) return { name: 'admin', param: '', query, anchor };
   if (root === 'lots' && param) {
     const id = safeDecode(param);
     return id === null
@@ -32,6 +38,9 @@ function safeDecode(value) {
 export const routes = Object.freeze({
   home: () => '#/',
   textiles: (query = '') => `#/textiles${query ? `?${query}` : ''}`,
+  workrooms: () => '#/workrooms',
+  workroom: (id) => `#/workrooms/${encodeURIComponent(id)}`,
+  admin: () => '#/admin',
   lot: (id, anchor = '') => `#/lots/${encodeURIComponent(id)}${anchor ? `#${anchor}` : ''}`,
   projects: () => '#/projects',
   about: () => '#/about',

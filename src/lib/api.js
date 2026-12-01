@@ -22,7 +22,7 @@ async function readPayload(response) {
   }
 }
 
-export function createApi({ fetchImpl = (...args) => globalThis.fetch(...args), base = '/api' } = {}) {
+export function createApi({ fetchImpl = (...args) => globalThis.fetch(...args), base = '/api', staticMode = import.meta.env?.VITE_STATIC_DEMO === '1' } = {}) {
   async function request(method, path, body) {
     const headers = { Accept: 'application/json' };
     if (body !== undefined) headers['Content-Type'] = 'application/json';
@@ -46,7 +46,15 @@ export function createApi({ fetchImpl = (...args) => globalThis.fetch(...args), 
   }
 
   return Object.freeze({
+    isStatic: staticMode,
     catalog: () => request('GET', '/catalog'),
+    workrooms: () => request('GET', '/workrooms'),
+    workroom: (id) => request('GET', `/workrooms/${encodeURIComponent(id)}`),
+    adminStatus: () => request('GET', '/admin/status'),
+    uploadPhoto: (values) => request('POST', '/admin/uploads', values).then((d) => d.upload),
+    scanLabel: (values) => request('POST', '/admin/scan', values),
+    findManufacturerDetails: (values) => request('POST', '/admin/catalog-lookup', values),
+    createInventoryLot: (values) => request('POST', '/admin/lots', values).then((d) => d.lot),
     currentUser: () => request('GET', '/auth/me').then((d) => d.user),
     register: (values) => request('POST', '/auth/register', values).then((d) => d.user),
     signIn: (values) => request('POST', '/auth/login', values).then((d) => d.user),

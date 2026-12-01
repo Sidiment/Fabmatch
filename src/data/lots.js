@@ -5,6 +5,7 @@
  */
 import { FAMILIES, hydrateFamilies } from './families.js';
 import { PATTERN_NAMES, REGION, SAMPLE_SOURCE, isPieceLot, missingAttributes } from '../../shared/catalog.js';
+import { hydrateWorkrooms } from './workrooms.js';
 
 export { PATTERN_NAMES, REGION, SAMPLE_SOURCE, isPieceLot, missingAttributes };
 
@@ -34,24 +35,38 @@ function linkLot(record) {
   if (!unrecorded && !tone) throw new Error(`Lot ${record.id} points at a color family or tone that is not loaded.`);
   return Object.freeze({
     ...record,
-    fire: Object.freeze([...record.fire]),
-    docs: Object.freeze([...record.docs]),
+    fire: Object.freeze([...(record.fire || [])]),
+    docs: Object.freeze([...(record.docs || [])]),
     family,
     tone,
   });
 }
 
 /** Replaces the catalog with { families, lots } as returned by GET /api/catalog. */
-export function hydrateCatalog({ families, lots }) {
+export function hydrateCatalog({ families, lots, workrooms }) {
   if (!Array.isArray(lots)) throw new TypeError('Lots must be a list.');
   hydrateFamilies(families);
+  hydrateWorkrooms(workrooms);
   LOTS = Object.freeze(lots.map(linkLot));
+  refreshFacets();
+  return LOTS;
+}
+
+function refreshFacets() {
   FIBERS = Object.freeze([...new Set(LOTS.map((l) => l.fiber).filter(Boolean))]);
   DOC_TYPES = Object.freeze([...new Set(LOTS.flatMap((l) => l.docs))]);
   MANUFACTURERS = Object.freeze([...new Set(LOTS.filter((l) => l.mfrVerified !== false).map((l) => l.mfr).filter(Boolean))]);
   BRANDS = Object.freeze([...new Set(LOTS.map((l) => l.mfr).filter(Boolean))].sort((a, b) => a.localeCompare(b)));
-  return LOTS;
 }
+
+/** Retain a successfully saved record even if the following catalog refresh is interrupted. */
+export function cacheSavedLot(record) {
+  LOTS = Object.freeze([...LOTS.filter((lot) => lot.id !== record.id), linkLot(record)]);
+  refreshFacets();
+  return findLot(record.id);
+}
+
+export const lotsForWorkroom = (id) => LOTS.filter((lot) => lot.workroomId === id);
 
 export function findLot(id) {
   return LOTS.find((lot) => lot.id === id) || null;

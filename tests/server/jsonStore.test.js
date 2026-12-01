@@ -1,5 +1,5 @@
 import { describe, it, expect, afterEach } from 'vitest';
-import { readFile, writeFile, readdir, rm } from 'node:fs/promises';
+import { mkdir, readFile, rename, writeFile, readdir, rm } from 'node:fs/promises';
 import path from 'node:path';
 import { openCollection } from '../../server/lib/jsonStore.js';
 import { makeTempDir } from './helpers.js';
@@ -38,6 +38,51 @@ describe('json store', () => {
     await Promise.all(Array.from({ length: 20 }, (_, i) => first.insert({ id: String(i) })));
     const again = await openCollection(dir, 'items', { seed: () => [{ id: 'ignored' }] });
     expect(again.all().map((r) => r.id)).toEqual(Array.from({ length: 20 }, (_, i) => String(i)));
+  });
+
+  it('does not publish failed mutations and can persist a retry after storage recovers', async () => {
+    dir = await makeTempDir();
+    const initial = [{ id: 'a', n: 1 }];
+    const things = await openCollection(dir, 'things', { seed: () => initial });
+    const file = path.join(dir, 'things.json');
+    const backup = path.join(dir, 'original.json');
+    await rename(file, backup);
+    // Deterministic write failure even when the test process has root privileges.
+    await mkdir(file);
+    const attempts = await Promise.allSettled([
+      things.insert({ id: 'b', n: 2 }),
+      things.update((r) => r.id === 'a', (r) => ({ ...r, n: 99 })),
+      things.remove((r) => r.id === 'a'),
+      things.insertMany([{ id: 'c', n: 3 }]),
+    ]);
+    expect(attempts.every((attempt) => attempt.status === 'rejected')).toBe(true);
+    expect(things.all()).toEqual(initial);
+    expect(await readJson(backup)).toEqual(initial);
+    expect((await readdir(dir)).filter((f) => f.endsWith('.tmp'))).toEqual([]);
+
+    await rm(file, { recursive: true });
+    await rename(backup, file);
+    await things.insert({ id: 'b', n: 2 });
+    expect(things.all()).toEqual([...initial, { id: 'b', n: 2 }]);
+    const reopened = await openCollection(dir, 'things');
+    expect(reopened.all()).toEqual(things.all());
+  });
+
+  it('evaluates concurrent dependent mutations against each previous committed result', async () => {
+    dir = await makeTempDir();
+    const things = await openCollection(dir, 'things');
+    const writes = [things.insert({ id: 'counter', n: 0 })];
+    for (let i = 0; i < 25; i += 1) {
+      writes.push(things.update((r) => r.id === 'counter', (r) => ({ ...r, n: r.n + 1 })));
+    }
+    writes.push(things.insertMany([{ id: 'temporary', n: 1 }, { id: 'kept', n: 2 }]));
+    writes.push(things.remove((r) => r.id === 'temporary'));
+    // Unawaited work must not be visible through the synchronous read interface.
+    expect(things.all()).toEqual([]);
+    await Promise.all(writes);
+    const expected = [{ id: 'counter', n: 25 }, { id: 'kept', n: 2 }];
+    expect(things.all()).toEqual(expected);
+    expect(await readJson(path.join(dir, 'things.json'))).toEqual(expected);
   });
 
   it('refuses to start on a corrupt file instead of overwriting it', async () => {

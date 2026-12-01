@@ -17,13 +17,18 @@ const blankProject = (userId) => ({ userId, name: DEFAULT_PROJECT_NAME, lotIds: 
 export async function createProjectRepository({ dataDir }) {
   const projects = await openCollection(dataDir, 'projects');
   const byUser = (userId) => (p) => p.userId === userId;
+  let upsertQueue = Promise.resolve();
 
-  async function upsert(userId, change) {
-    const timestamp = new Date().toISOString();
-    const updated = await projects.update(byUser(userId), (p) => ({ ...change(p), updatedAt: timestamp }));
-    if (updated) return updated;
-    const created = { ...change(blankProject(userId)), id: randomUUID(), createdAt: timestamp, updatedAt: timestamp };
-    return projects.insert(created);
+  function upsert(userId, change) {
+    const operation = upsertQueue.then(async () => {
+      const timestamp = new Date().toISOString();
+      const updated = await projects.update(byUser(userId), (p) => ({ ...change(p), updatedAt: timestamp }));
+      if (updated) return updated;
+      const created = { ...change(blankProject(userId)), id: randomUUID(), createdAt: timestamp, updatedAt: timestamp };
+      return projects.insert(created);
+    });
+    upsertQueue = operation.catch(() => {});
+    return operation;
   }
 
   return Object.freeze({
@@ -33,6 +38,6 @@ export async function createProjectRepository({ dataDir }) {
       const entry = Object.freeze({ id: randomUUID(), ...message, sentAt: new Date().toISOString() });
       return upsert(userId, (p) => ({ ...p, messages: [...p.messages, entry] }));
     },
-    flush: projects.flush,
+    flush: async () => { await upsertQueue; await projects.flush(); },
   });
 }

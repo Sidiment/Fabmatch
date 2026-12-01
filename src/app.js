@@ -7,7 +7,9 @@ import { renderHeader, syncHeader } from './components/header.js';
 import { renderFooter } from './components/footer.js';
 import { createToast } from './components/toast.js';
 import { syncAddButtons } from './components/lotCard.js';
-import { renderHome } from './pages/home.js';
+import { renderWorkrooms, renderWorkroom } from './pages/workrooms.js';
+import { renderAdmin } from './pages/admin.js';
+import { findWorkroom } from './data/workrooms.js';
 import { renderTextiles } from './pages/textiles.js';
 import { renderLot } from './pages/lot.js';
 import { renderProjects } from './pages/projects.js';
@@ -16,11 +18,15 @@ import { renderNotFound } from './pages/notFound.js';
 import { renderSignIn } from './pages/signin.js';
 
 const PAGES = Object.freeze({
-  home: renderHome, textiles: renderTextiles, lot: renderLot, projects: renderProjects, about: renderAbout, signin: renderSignIn, notFound: renderNotFound,
+  home: renderWorkrooms, workrooms: renderWorkrooms, workroom: renderWorkroom, admin: renderAdmin,
+  textiles: renderTextiles, lot: renderLot, projects: renderProjects, about: renderAbout, signin: renderSignIn, notFound: renderNotFound,
 });
 
 const TITLES = Object.freeze({
-  home: 'Fabmatch: reclaimed textiles, ready to specify',
+  home: 'Find local workrooms | Fabmatch',
+  workrooms: 'Workrooms | Fabmatch',
+  workroom: 'Workroom inventory | Fabmatch',
+  admin: 'Add inventory | Fabmatch',
   textiles: 'Textiles | Fabmatch',
   projects: 'Projects | Fabmatch',
   about: 'About | Fabmatch',
@@ -33,7 +39,7 @@ function queryParam(query, key) {
 }
 
 /** Pages that show different content to signed-in accounts, so they re-render on sign in or out. */
-const ACCOUNT_PAGES = new Set(['projects', 'signin', 'lot']);
+const ACCOUNT_PAGES = new Set(['projects', 'signin', 'lot', 'admin', 'workroom']);
 
 export function createApp(root, { store: givenStore, session = guestSession(givenStore || createStore()), api = null, win = window } = {}) {
   const { store } = session;
@@ -80,6 +86,8 @@ export function createApp(root, { store: givenStore, session = guestSession(give
     main.replaceChildren(node);
     document.title = currentRoute.name === 'lot' && findLot(currentRoute.param)
       ? `${findLot(currentRoute.param).title} | Fabmatch`
+      : currentRoute.name === 'workroom' && findWorkroom(currentRoute.param)
+        ? `${findWorkroom(currentRoute.param).name} | Fabmatch`
       : TITLES[currentRoute.name] || TITLES.notFound;
     syncHeader(header, headerState(store.get()));
     if (!filterUpdate) scrollToTopOrAnchor(win, currentRoute.anchor);

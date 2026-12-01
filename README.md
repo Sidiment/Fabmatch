@@ -1,5 +1,74 @@
 # Fabmatch site
 
+## Cascade workroom pilot
+
+The primary journey is **workrooms on a map → a workroom's inventory → a fabric lot**.
+Cascade Upholstery & Furniture Co. in Bellevue is the first workroom. Its public business
+details come from its [official contact page](https://www.cascadeupholstery.com/contact).
+Cascade starts with **no inventory**: the existing Redesign Collective pieces and `FM-`
+demo lots have not been assigned to it.
+
+The operator journey is **sign in → upload a private label photo and a public fabric photo
+→ request an AI draft or enter the fields → confirm actual remaining stock → save**.
+Saving persists a lot under Cascade and makes it visible on Cascade's public profile.
+The label photo and extracted fabric identification stay private. A printed shipment quantity never becomes
+current inventory automatically.
+
+First-time setup, before starting the API:
+
+```bash
+npm install
+cp .env.example .env
+npm run setup:admin
+./start.sh serve
+```
+
+`setup:admin` creates **admin@fabmatch.local**, limited to `cascade-upholstery`, and prints
+a random temporary password once. Keep that password privately. Re-running the command
+keeps an existing admin's password and never promotes a public account. This is an internal
+Fabmatch pilot account; it is not Cascade's public contact email. Sign in at
+`http://localhost:3001/#/signin?next=admin` when using `./start.sh serve`.
+
+Codex is the default when no provider or Gemini key is configured. You can select it explicitly
+with `FABRIC_AI_PROVIDER=codex ./start.sh serve`. The server uses the CLI bundled with
+the Codex SDK and the existing ChatGPT sign-in from
+`${CODEX_HOME:-~/.codex}/auth.json`. If the CLI uses a keyring, configure its credential
+store as `file` and sign in with ChatGPT. Codex sends the label photo to OpenAI.
+Recognition uses an ephemeral, read-only job with a 90-second timeout and web search
+disabled. The label draft stores the part number, catalog SKU, and other observed textile
+identifiers. A label quantity marking prompts the administrator to measure current stock.
+
+After a Codex scan, review the identification fields and click **Find manufacturer details**.
+This opens a separate Codex web search using the reviewed brand, pattern, color, and product
+identifiers. Choose individual specifications to save with their sources or continue with the
+label fields. Catalog width stays with the catalog evidence. Measure usable width and
+remaining quantity in the inventory section. Set `FABRIC_CODEX_CATALOG_SEARCH` to `cached`
+for cached search or `disabled` to hide lookup. The default is `live`.
+
+To compare Codex startup with a standalone SDK call, restart the local API with
+`FABRIC_CODEX_SCAN_MODE=isolated-probe` and click **Extract label draft** on a real label
+in the signed-in admin page. This runs the production Codex configuration without a
+schema. `standalone-probe` instead uses the server user's Codex login directory and
+the SDK's built-in read-only sandbox. Both probes keep web search and integrations
+disabled, use the ephemeral CLI wrapper, discard the returned text, and skip saving a
+scan. `json-text` enables validated JSON extraction without the SDK's schema option.
+`structured` selects the normal production path.
+
+The API writes diagnostic stages, executable paths, timings, and allowlisted SDK
+error text to its server log. The validated label event records the output format and total
+processing duration. Schema diagnostics include only validation codes and known field names.
+The SDK sometimes reports a turn failure without a process exit
+code, which is logged as `null`.
+
+To use Gemini, set `FABRIC_AI_PROVIDER=gemini` and `GEMINI_API_KEY` on the
+server. `GEMINI_MODEL` can override the adapter's default. Manual entry works independently
+of either provider. Imported JSON can also populate an editable draft. Measure the actual
+remaining fabric and confirm the quantity before saving.
+
+The meeting walkthrough and acceptance checks are in [docs/CASCADE-PILOT.md](docs/CASCADE-PILOT.md).
+The full Node API is required for sign-in, recognition, uploads, and persistent inventory;
+the existing GitHub Pages build remains a browsing demo.
+
 Reclaimed textiles, ready to specify. A listing site for Fabmatch lots built from the
 Fabmatch Interface Handoff 5.0 (`../Fabmatch-Interface-Handoff-5.0`). It follows the
 Brand Voice and Interface Guide: Ink, Clay, and Taupe palette, Quicksand and Inter type,
@@ -65,6 +134,8 @@ should own the data directory. All file access goes through the repositories in
 |---|---|
 | `lots.json` | Lot records, seeded from `server/data/seed/sample-lots.json` and `redesign-collective-samples.json` on first start. Sample pieces missing from an older `lots.json` are added at start, by ID |
 | `users.json` | Accounts: email, name, role, scrypt password hash |
+| `media/` and upload records | Uploaded images; labels and unpublished fabric photos require scoped admin access |
+| Intake and scan records | Private draft evidence and retry tracking for operator-created lots |
 | `sessions.json` | Sign-in sessions: SHA-256 of the cookie token, expiry |
 | `projects.json` | One project per account: name, saved lot IDs, workroom messages |
 | `contact-messages.json` | About page contact form messages |
@@ -79,8 +150,14 @@ input, `error.fields` with one message per field.
 
 | Method and path | Access | Does |
 |---|---|---|
-| `GET /api/catalog` | Public | Families and lots, loaded by the site at start |
+| `GET /api/catalog` | Public | Families, workrooms, and public lot fields, loaded by the site at start |
 | `GET /api/families`, `GET /api/lots`, `GET /api/lots/:id` | Public | The same data, separately |
+| `GET /api/workrooms`, `GET /api/workrooms/:id` | Public | Workrooms and a workroom's inventory |
+| `GET /api/admin/status` | Scoped admin | Workroom and recognition configuration status; never returns the API key |
+| `POST /api/admin/uploads` | Scoped admin | `{ workroomId, purpose, dataUrl }`, JPEG/PNG/WebP, up to 10 MB per image |
+| `POST /api/admin/scan` | Scoped admin | `{ workroomId, labelUploadId }`, real AI extraction draft |
+| `POST /api/admin/lots` | Scoped admin | Reviewed fields, photos, and explicitly confirmed current stock; idempotent by request ID |
+| `GET /api/media/:id` | Public for published fabric; admin otherwise | Persisted photos, with private labels protected |
 | `POST /api/auth/register` | Public | `{ name, email, password, role }`, starts a session |
 | `POST /api/auth/login` | Public | `{ email, password }`, starts a session |
 | `POST /api/auth/logout` | Any | Ends the session |
@@ -102,9 +179,10 @@ input, `error.fields` with one message per field.
 - Cross-site requests: writes must be JSON, and an `Origin` header must be this site or one
   listed in `ALLOWED_ORIGINS`.
 - Rate limits per IP: 20 sign-in or sign-up attempts and 10 contact messages per 15 minutes.
-  Helmet sets the security headers. Request bodies are capped at 32 KB.
-- Roles (guide section 8.1) are stored with the account but do not change access yet; which
-  roles sign in during the pilot is open item 8.
+  Helmet sets the security headers. Normal JSON request bodies are capped at 32 KB; the
+  authenticated upload endpoint has a dedicated limit for a 10 MB image encoded as JSON.
+- Public roles remain self-selected profile information. The internal `admin` role and
+  its `workroomIds` scope are provisioned on the server and cannot be obtained through registration.
 
 Browsing needs no account. Signed out, the project is kept in the browser as before. When an
 account signs in, the lots and messages saved on that device move into the account. Signed in,
@@ -123,13 +201,24 @@ next sign-in.
 | `NODE_ENV` | | `production` turns on Secure cookies |
 | `TRUST_PROXY` | | `1` behind a reverse proxy, so rate limits see the client IP |
 | `STATIC_DIR` | `dist` | Built site to serve |
-| `API_URL` | `http://localhost:3001` | Where Vite forwards `/api` in development |
+| `API_URL` | `http://127.0.0.1:3001` | Where Vite forwards `/api` in development |
+| `FABRIC_AI_PROVIDER` | `codex`, or `gemini` if a Gemini key is set | Select `codex` for ChatGPT sign-in or `gemini` for Gemini |
+| `GEMINI_API_KEY` | Empty | Server-only key enabling real label extraction |
+| `GEMINI_MODEL` | Adapter default | Optional provider model override |
+
+The API and admin setup script load `.env` from the project root. Existing environment
+variables take precedence. Keep `DATA_DIR` on persistent storage in deployment, with one
+server process owning it; both JSON records and uploaded images must be retained together.
+The API and Vite listen on IPv4 loopback. `./start.sh serve` is the local HTTP meeting mode.
+`npm start` enables production settings including Secure session cookies.
 
 ## What is here
 
 | Page | Route | Content |
 |---|---|---|
-| Home | `#/` | Tagline, search, the 12 palette families with light, medium, and dark tones, performance quick filters, applications, the eight most recently confirmed lots, how it works |
+| Workrooms | `#/` or `#/workrooms` | Map and workroom cards; Cascade is the first real location |
+| Workroom | `#/workrooms/cascade-upholstery` | Workroom details and its confirmed inventory |
+| Admin | `#/admin` | Scoped operator photo intake, review, and inventory creation |
 | Textiles | `#/textiles?…` | Every lot as a card, with product-type chips, a filter rail (fire rating, abrasion, acoustic rating, color family, tone, fiber, pattern, yardage on hand, documentation on file), sort, and removable filter chips. Filters live in the URL so a view can be shared |
 | Lot | `#/lots/FM-0101` | Key facts, verified manufacturer and region, characteristics, performance with test method and publisher, documentation on file, products the yardage can support (editable assumptions, Method A or B), estimated diversion placeholder, Ask the workroom form |
 | Projects | `#/projects` | Saved lots with remove and undo, project name, saved workroom messages, and a specification export (Markdown download) |

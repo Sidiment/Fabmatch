@@ -85,7 +85,7 @@ export function cardMarkup(lot, { inProject }) {
         ${badge ? html`<span class="lot-card__badge">${badge}</span>` : ''}
       </a>
       <div class="lot-card__body">
-        <p class="lot-card__type">${lot.cat || (isPieceLot(lot) ? 'Sample piece' : 'Application not recorded')}</p>
+        <p class="lot-card__type">${lot.cat || (isPieceLot(lot) ? (lot.workroomId ? 'Fabric piece' : 'Sample piece') : 'Application not recorded')}</p>
         <h3 class="lot-card__title"><a href="${href}">${lot.title}</a></h3>
         <p class="lot-card__facts">${cardFacts(lot)}</p>
         ${perf.length ? raw(ratingChips(lot, perf)) : html`<p class="lot-card__perf-none">No ratings listed</p>`}

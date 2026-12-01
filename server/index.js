@@ -1,4 +1,5 @@
 /** Starts the Fabmatch API (and serves dist/ when it has been built). */
+import './loadEnvironment.js';
 import { loadConfig } from './config.js';
 import { createLogger } from './lib/logger.js';
 import { createServer } from './app.js';
@@ -11,7 +12,7 @@ async function main() {
   const config = loadConfig();
   const { app, repos } = await createServer({ config, logger });
 
-  const server = app.listen(config.port, () => {
+  const server = app.listen(config.port, '127.0.0.1', () => {
     logger.info('Fabmatch API listening', { url: `http://localhost:${config.port}`, dataDir: config.dataDir });
   });
   server.on('error', (error) => {

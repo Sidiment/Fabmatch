@@ -1,5 +1,5 @@
 /** Reads the session cookie on every request and attaches req.user when it is live. */
-import { unauthorized } from '../lib/http.js';
+import { HttpError, unauthorized } from '../lib/http.js';
 
 export function sessionCookieOptions(config) {
   return Object.freeze({
@@ -31,4 +31,19 @@ export function loadSession({ config, sessions, users }) {
 export function requireAuth(req, res, next) {
   if (!req.user) return next(unauthorized('Signed out for security. Sign in to continue.'));
   return next();
+}
+
+/** Admin is provisioned internally; the public registration roles never include it. */
+export function requireAdmin(req, res, next) {
+  if (!req.user) return next(unauthorized('Sign in to manage workroom inventory.'));
+  if (req.user.role !== 'admin') return next(new HttpError(403, 'This account cannot manage workroom inventory.'));
+  return next();
+}
+
+export function hasWorkroomScope(user, workroomId) {
+  return user?.role === 'admin' && Array.isArray(user.workroomIds) && user.workroomIds.includes(workroomId);
+}
+
+export function assertWorkroomScope(user, workroomId) {
+  if (!hasWorkroomScope(user, workroomId)) throw new HttpError(403, 'This account cannot manage that workroom.');
 }

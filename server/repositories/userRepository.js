@@ -11,22 +11,34 @@ export class DuplicateEmailError extends Error {
 
 /** The fields safe to send to the browser. Never includes the password hash. */
 export function toPublicUser(user) {
-  return Object.freeze({ id: user.id, email: user.email, name: user.name, role: user.role, createdAt: user.createdAt });
+  const isAdmin = user.role === 'admin';
+  return Object.freeze({
+    id: user.id, email: user.email, name: user.name, role: user.role, createdAt: user.createdAt,
+    isAdmin, workroomIds: isAdmin ? [...(user.workroomIds || [])] : [],
+  });
 }
 
 export async function createUserRepository({ dataDir }) {
   const users = await openCollection(dataDir, 'users');
+  let createQueue = Promise.resolve();
 
   const findByEmail = (email) => users.find((u) => u.email === String(email).toLowerCase());
 
   return Object.freeze({
     findById: (id) => users.find((u) => u.id === id),
     findByEmail,
-    async create({ email, name, role, passwordHash }) {
-      const normalized = String(email).toLowerCase();
-      if (findByEmail(normalized)) throw new DuplicateEmailError();
-      return users.insert({ id: randomUUID(), email: normalized, name, role, passwordHash, createdAt: new Date().toISOString() });
+    create({ email, name, role, passwordHash, workroomIds = [] }) {
+      const operation = createQueue.then(async () => {
+        const normalized = String(email).toLowerCase();
+        if (findByEmail(normalized)) throw new DuplicateEmailError();
+        const scopes = role === 'admin'
+          ? [...new Set(workroomIds.filter((id) => typeof id === 'string' && /^[a-z0-9-]{1,80}$/.test(id)))]
+          : [];
+        return users.insert({ id: randomUUID(), email: normalized, name, role, passwordHash, workroomIds: scopes, createdAt: new Date().toISOString() });
+      });
+      createQueue = operation.catch(() => {});
+      return operation;
     },
-    flush: users.flush,
+    flush: async () => { await createQueue; await users.flush(); },
   });
 }

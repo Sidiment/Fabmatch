@@ -96,7 +96,7 @@ install_packages
 check_port_free "$API_PORT" "API" "API_PORT"
 
 export PORT="$API_PORT"
-export API_URL="http://localhost:${API_PORT}"
+export API_URL="http://127.0.0.1:${API_PORT}"
 
 if [[ "$MODE" == "serve" ]]; then
   info "Building the site…"

@@ -7,6 +7,7 @@ import { readFile, writeFile, mkdir } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { buildLotRecords, buildSampleRecords } from '../shared/catalog.js';
+import { WORKROOMS } from '../shared/workrooms.js';
 
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const seedDir = path.join(root, 'server', 'data', 'seed');
@@ -16,7 +17,7 @@ export async function exportCatalog() {
   const { families } = await readSeed('color-families.json');
   const { lots } = await readSeed('sample-lots.json');
   const { samples } = await readSeed('redesign-collective-samples.json');
-  return { families, lots: [...buildLotRecords(lots, families), ...buildSampleRecords(samples)] };
+  return { families, workrooms: WORKROOMS, lots: [...buildLotRecords(lots, families), ...buildSampleRecords(samples)] };
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {

@@ -20,12 +20,14 @@ function categoryChips(filters) {
 
 /** "14 lots from 3 verified manufacturers in the Seattle region", adding how many are sample pieces. */
 export function resultsCountText(shown) {
-  const pieces = shown.filter(isPieceLot).length;
-  const rolls = shown.filter((l) => !isPieceLot(l));
-  const manufacturers = new Set(rolls.map((l) => l.mfr).filter(Boolean)).size;
+  const pieces = shown.filter((lot) => isPieceLot(lot) && !lot.workroomId).length;
+  const rolls = shown.filter((lot) => !isPieceLot(lot) && !lot.workroomId);
+  const owned = shown.filter((lot) => lot.workroomId);
+  const manufacturers = new Set(rolls.filter((lot) => lot.mfrVerified !== false).map((lot) => lot.mfr).filter(Boolean)).size;
   const parts = [];
-  if (rolls.length || !pieces) parts.push(`from ${pluralize(manufacturers, 'verified manufacturer')} in the ${REGION}`);
-  if (pieces && rolls.length) parts.push(`including ${pluralize(pieces, 'sample piece')} from ${SAMPLE_SOURCE}`);
+  if (rolls.length || (!pieces && !owned.length)) parts.push(`from ${pluralize(manufacturers, 'verified manufacturer')} in the ${REGION}`);
+  if (owned.length) parts.push(`${pluralize(owned.length, 'lot')} from ${pluralize(new Set(owned.map((lot) => lot.workroomId)).size, 'workroom')}`);
+  if (pieces && (rolls.length || owned.length)) parts.push(`including ${pluralize(pieces, 'sample piece')} from ${SAMPLE_SOURCE}`);
   else if (pieces) parts.push(`of sample pieces from ${SAMPLE_SOURCE}`);
   return parts.join(', ');
 }

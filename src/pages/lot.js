@@ -9,6 +9,8 @@ import { renderEstimateSection } from '../components/estimateTable.js';
 import { renderAskForm } from '../components/askForm.js';
 import { hasLot, addMessage } from '../lib/project.js';
 import { renderNotFound } from './notFound.js';
+import { findWorkroom } from '../data/workrooms.js';
+import { CATALOG_SPECIFICATIONS, SOURCE_LABELS, catalogSourceUrl } from '../../shared/catalogEvidence.js';
 
 /** Publisher of each flammability standard, as guide section 4.1 requires. */
 const FIRE_PUBLISHERS = Object.freeze({
@@ -50,6 +52,7 @@ function keyFacts(lot) {
 /** The manufacturer tag: verified for handoff lots, the sample label's brand for sample pieces. */
 function manufacturerTag(lot) {
   if (lot.mfr && lot.mfrVerified !== false) return verifiedTag(lot);
+  if (lot.workroomId) return html`<span class="tag tag--plain">${raw(ICONS.tag)}<span>${lot.mfr ? html`Brand: <b>${lot.mfr}</b>, from label information; manufacturer not verified` : 'Brand not recorded'}</span></span>`;
   return html`<span class="tag tag--plain">${raw(ICONS.tag)}<span>${lot.mfr ? html`Brand: <b>${lot.mfr}</b>, from the sample label, not verified` : 'Brand not recorded'}</span></span>`;
 }
 
@@ -75,11 +78,18 @@ function characteristics(lot) {
     : [['Color family', NOT_RECORDED, 'See the photograph']];
   const rows = [
     ...color,
+    ...(lot.color ? [['Color on label', lot.color]] : []),
     ['Pattern', orBlank(lot.pattern)],
+    ...(lot.partNumber ? [['Part number', lot.partNumber]] : []),
+    ...(lot.catalogSku ? [['Catalog SKU', lot.catalogSku]] : []),
+    ...(lot.productCode && ![lot.partNumber, lot.catalogSku].includes(lot.productCode) ? [['Product / pattern code', lot.productCode]] : []),
+    ...(lot.otherIdentifiers?.length ? [['Other observed identifiers', lot.otherIdentifiers.join(', ')]] : []),
+    ...(lot.supplier ? [['Supplier', lot.supplier]] : []),
     ['Direction', directionText(lot), isPieceLot(lot) && lot.directional == null ? 'Estimates do not turn the pieces until this is recorded' : ''],
     ['Application', orBlank(lot.cat)],
     ['Hand and construction', 'Not yet confirmed'],
   ];
+  if (lot.notes) rows.push(['Inventory notes', lot.notes]);
   if (isPieceLot(lot)) {
     rows.push(
       ['Source', lot.source, lot.sourceRow ? `Inventory spreadsheet, row ${lot.sourceRow}` : ''],
@@ -102,20 +112,22 @@ const specSection = (id, title, body, { open = false, count = '' } = {}) => html
 export function lotMarkup(lot, project) {
   const inProject = hasLot(project, lot.id);
   const image = lotImage(lot);
+  const workroom = lot.workroomId ? findWorkroom(lot.workroomId) : null;
   return html`
     <article class="wrap lot" data-lot-page="${lot.id}">
-      <nav class="crumbs" aria-label="Breadcrumb"><a href="${routes.home()}">Home</a><span aria-hidden="true">/</span><a href="${routes.textiles()}">Textiles</a><span aria-hidden="true">/</span><span>${lot.cat || (isPieceLot(lot) ? 'Sample pieces' : 'Application not recorded')}</span></nav>
+      <nav class="crumbs" aria-label="Breadcrumb"><a href="${routes.home()}">Home</a><span aria-hidden="true">/</span>${workroom ? html`<a href="${routes.workrooms()}">Workrooms</a><span aria-hidden="true">/</span><a href="${routes.workroom(workroom.id)}">${workroom.name}</a>` : html`<a href="${routes.textiles()}">Textiles</a>`}<span aria-hidden="true">/</span><span>${workroom ? lot.id : lot.cat || (isPieceLot(lot) ? 'Sample pieces' : 'Application not recorded')}</span></nav>
       <div class="lot__top">
         <div class="lot__gallery">
           <img class="lot__photo" src="${image.src}" alt="${image.alt}" width="240" height="240">
           <p class="caption">${image.isPhoto ? `Photograph from the ${lot.source || 'workroom'} inventory.` : 'Placeholder texture until the workroom adds photographs.'}</p>
         </div>
         <div class="lot__summary">
-          <p class="lot__type">${lot.cat || (isPieceLot(lot) ? 'Sample piece' : 'Application not recorded')}</p>
+          <p class="lot__type">${lot.cat || (isPieceLot(lot) ? (lot.workroomId ? 'Fabric piece' : 'Sample piece') : 'Application not recorded')}</p>
           <h1>${lot.title}</h1>
+          ${workroom ? html`<p class="lot__owner">Inventory at <a href="${routes.workroom(workroom.id)}">${workroom.name}</a><span>${workroom.city}</span></p>` : ''}
           ${lot.tone
             ? html`<p class="lot__color">${raw(colorDot(lot.tone.hex, `${lot.tone.name} swatch`))}${lot.family.fullName}, ${lot.tone.tone.toLowerCase()} tone</p>`
-            : html`<p class="lot__color">Color family not recorded</p>`}
+            : html`<p class="lot__color">${lot.color ? `Color: ${lot.color}` : 'Color family not recorded'}</p>`}
           <p class="lot__mfr">${raw(manufacturerTag(lot))}</p>
           <dl class="facts">${keyFacts(lot).map(([k, v]) => html`<div><dt>${k}</dt><dd>${v}</dd></div>`)}</dl>
           <div class="lot__actions">
@@ -144,6 +156,14 @@ export function lotMarkup(lot, project) {
         <div data-estimate-slot></div>
 
         ${raw(specSection('char', 'Characteristics', detailList(characteristics(lot))))}
+
+        ${lot.catalogSpecifications?.length ? specSection('catalog-specs', 'Catalog specifications', html`
+          <dl class="detail-list">${lot.catalogSpecifications.map((spec) => {
+            const url = catalogSourceUrl(spec.sourceUrl);
+            if (!url || !Object.hasOwn(CATALOG_SPECIFICATIONS, spec.field) || !Object.hasOwn(SOURCE_LABELS, spec.sourceType)) return '';
+            return html`<div><dt>${CATALOG_SPECIFICATIONS[spec.field]}</dt><dd>${spec.value}
+              <a class="caption" href="${url}" target="_blank" rel="noopener noreferrer">${SOURCE_LABELS[spec.sourceType]}</a></dd></div>`;
+          })}</dl>`) : ''}
 
         ${raw(specSection('docs', 'Documentation', lot.docs.length
           ? html`<ul class="doc-list">${lot.docs.map((d) => html`<li class="doc-list__item">${raw(ICONS.document)}<span><b>${d}</b><span class="caption">On file from ${lot.mfr || 'the manufacturer'}</span></span></li>`)}</ul>`
